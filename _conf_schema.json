@@ -1,4 +1,15 @@
 {
+    "missav_mirrors": {
+        "description": "镜像域名",
+        "type": "list",
+        "hint": "MissAV 的镜像域名，按顺序尝试，可填域名或网址",
+        "default": [
+            "missav.media",
+            "missav.fans",
+            "missav.live",
+            "missav123.com"
+        ]
+    },
     "display_fields": {
         "description": "显示属性选择",
         "type": "list",
@@ -43,6 +54,11 @@
         "hint": "0为不模糊，数值越大越模糊",
         "type": "int",
         "default": 5
+    },
+    "missav_timeout": {
+        "description": "请求超时（秒）",
+        "type": "int",
+        "default": 12
     },
     "missav_proxy": {
         "description": "代理地址",
