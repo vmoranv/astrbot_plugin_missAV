@@ -10,6 +10,23 @@
             "missav123.com"
         ]
     },
+    "auto_lookup_enabled": {
+        "description": "自动识别番号",
+        "type": "bool",
+        "hint": "开启后，单独发送白名单中的番号即可查询。",
+        "default": false
+    },
+    "auto_lookup_prefixes": {
+        "description": "自动识别前缀白名单",
+        "type": "list",
+        "hint": "每项只填字母前缀，例如 SSIS，忽略大小写。列表为空时不触发自动查询。",
+        "default": [
+            "SONE", "SNOS", "SNIS", "SSIS", "SSNI", "OFJE",
+            "MIDA", "MIDV", "MIDE", "IPZZ", "IPX", "IPZ",
+            "JUQ", "JUR", "JUL", "ROE", "STARS", "START",
+            "ADN", "ATID", "ABW", "CAWD", "DLDSS", "DASS"
+        ]
+    },
     "display_fields": {
         "description": "显示属性选择",
         "type": "list",

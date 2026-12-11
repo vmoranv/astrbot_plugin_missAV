@@ -9,10 +9,11 @@ import aiohttp
 from urllib.parse import quote, urlsplit
 from PIL import Image, ImageFilter
 from astrbot.api.event import filter, AstrMessageEvent, MessageChain
-from astrbot.api.star import Context, Star, StarTools, register
-from astrbot.api import logger
+from astrbot.api.star import Context, Star, StarTools
+from astrbot.api import AstrBotConfig, logger
 from astrbot.api.message_components import Node, Plain, Image as CompImage
 import astrbot.api.message_components as Comp
+from astrbot.core.star.star import star_map
 from bs4 import BeautifulSoup
 import re
 
@@ -23,6 +24,7 @@ CACHE_MAX_AGE = 3600
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 CF_MARKERS = ("Just a moment", "cf-browser-verification", "cType: 'managed'", "challenges.cloudflare.com")
 VARIANT_SUFFIXES = ("-chinese-subtitle", "-english-subtitle", "-uncensored-leak", "-leak")
+AUTO_LOOKUP_PATTERN = re.compile(r"\A[A-Z]{2,}-[0-9]{3,}\Z", re.IGNORECASE | re.ASCII)
 
 CACHE_SUBDIR = "cache"
 BASE_HOST = "client-rapi-missav.recombee.com"
@@ -30,11 +32,33 @@ DATABASE_ID = "missav-default"
 PUBLIC_TOKEN = "Ikkg568nlM51RHvldlPvc2GzZPE9R4XGzaH9Qj4zK9npbbbTly1gj9K4mgRn0QlV"
 
 
+class AutoLookupEnabled(filter.CustomFilter):
+    def filter(self, event: AstrMessageEvent, cfg: AstrBotConfig) -> bool:
+        plugin = star_map.get(__name__)
+        config = plugin.config if plugin else None
+        if not config or not config.get("auto_lookup_enabled", False):
+            return False
+
+        prefixes = config.get("auto_lookup_prefixes")
+        if not isinstance(prefixes, list):
+            return False
+
+        messages = event.get_messages()
+        if not messages or not all(isinstance(part, Plain) for part in messages):
+            return False
+
+        message = event.get_message_str().strip()
+        if "".join(part.text for part in messages).strip() != message:
+            return False
+
+        prefix = message.partition("-")[0].upper()
+        return any(isinstance(item, str) and item.strip().upper() == prefix for item in prefixes)
+
+
 class MissAVFetchError(RuntimeError):
     pass
 
 
-@register("astrbot_plugin_missAV", "vmoranv&Foolllll", "MissAV视频信息查询插件", "1.2.0")
 class MissAVPlugin(Star):
     def __init__(self, context: Context, config: dict):
         super().__init__(context)
@@ -400,19 +424,34 @@ class MissAVPlugin(Star):
             results.append({"id": v["id"], "title": v.get("values", {}).get("title", v["id"])})
         return results
 
-    @filter.command("missav")
+    @filter.command("missav", alias={"番号", "车牌"})
     async def get_video_info(self, event: AstrMessageEvent, video_id: str = ""):
         """根据视频ID获取视频信息"""
         video_id = video_id.strip().split("/")[-1]
         if not video_id:
             yield event.plain_result("请提供视频ID，例如: /missav ABC-123")
             return
+        async for result in self._lookup_video(event, video_id):
+            yield result
+
+    @filter.custom_filter(AutoLookupEnabled, False)
+    @filter.regex(AUTO_LOOKUP_PATTERN)
+    async def auto_lookup(self, event: AstrMessageEvent):
+        """Look up a standalone video ID."""
+        video_id = event.get_message_str().strip()
+        async for result in self._lookup_video(event, video_id, automatic=True):
+            yield result
+
+    async def _lookup_video(
+        self, event: AstrMessageEvent, video_id: str, *, automatic: bool = False
+    ):
         video_id = self._strip_variant_suffix(video_id).lower()
-        self._clean_cache()
         try:
+            self._clean_cache()
             video = await self._get_video_info(video_id)
             if not video:
-                yield event.plain_result(f"未找到番号为 {video_id} 的影片信息。")
+                if not automatic:
+                    yield event.plain_result(f"未找到番号为 {video_id} 的影片信息。")
                 return
             
             # 获取配置的显示字段
@@ -492,12 +531,14 @@ class MissAVPlugin(Star):
                     
         except MissAVFetchError as e:
             logger.error(f"所有镜像均不可用: {e}")
-            yield event.plain_result("所有镜像都不可用，请检查代理或更新「镜像域名」配置")
+            if not automatic:
+                yield event.plain_result("所有镜像都不可用，请检查代理或更新「镜像域名」配置")
         except Exception as e:
             logger.error(f"获取视频信息失败: {e}")
-            yield event.plain_result(f"获取失败: {e}")
+            if not automatic:
+                yield event.plain_result(f"获取失败: {e}")
 
-    @filter.command("missavsearch")
+    @filter.command("missavsearch", alias={"搜av"})
     async def search_videos(self, event: AstrMessageEvent, query: str = ""):
         """搜索视频"""
         if not query:
