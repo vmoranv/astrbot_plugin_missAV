@@ -25,6 +25,8 @@ USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 CF_MARKERS = ("Just a moment", "cf-browser-verification", "cType: 'managed'", "challenges.cloudflare.com")
 VARIANT_SUFFIXES = ("-chinese-subtitle", "-english-subtitle", "-uncensored-leak", "-leak")
 AUTO_LOOKUP_PATTERN = re.compile(r"\A[A-Z]{2,}-[0-9]{3,}\Z", re.IGNORECASE | re.ASCII)
+EMOJI_FOUND = 175
+EMOJI_MISSING = 357
 
 CACHE_SUBDIR = "cache"
 BASE_HOST = "client-rapi-missav.recombee.com"
@@ -442,17 +444,45 @@ class MissAVPlugin(Star):
         async for result in self._lookup_video(event, video_id, automatic=True):
             yield result
 
+    async def _set_emoji(self, event: AstrMessageEvent, emoji_id: int):
+        if not self.config.get("enable_emoji_reaction", True):
+            return
+        # 消息表情回应只有 OneBot 平台支持
+        if event.get_platform_name() != "aiocqhttp":
+            return
+        bot = getattr(event, "bot", None)
+        if not bot:
+            return
+        try:
+            await bot.set_msg_emoji_like(
+                message_id=event.message_obj.message_id,
+                emoji_id=emoji_id,
+                set=True,
+            )
+        except Exception as e:
+            logger.debug(f"贴表情失败 (emoji_id: {emoji_id}): {e}")
+
+    async def _react_result(
+        self, event: AstrMessageEvent, *, found: bool, automatic: bool
+    ):
+        if not automatic:
+            return
+        await self._set_emoji(event, EMOJI_FOUND if found else EMOJI_MISSING)
+
     async def _lookup_video(
         self, event: AstrMessageEvent, video_id: str, *, automatic: bool = False
     ):
+        display_id = video_id.strip()
         video_id = self._strip_variant_suffix(video_id).lower()
         try:
             self._clean_cache()
             video = await self._get_video_info(video_id)
             if not video:
+                await self._react_result(event, found=False, automatic=automatic)
                 if not automatic:
-                    yield event.plain_result(f"未找到番号为 {video_id} 的影片信息。")
+                    yield event.plain_result(f"未找到番号为 {display_id} 的影片信息。")
                 return
+            await self._react_result(event, found=True, automatic=automatic)
             
             # 获取配置的显示字段
             display_fields = self.config.get("display_fields", ["番号", "标题", "中文标题", "发行日期", "详情", "女优", "男优", "类型", "发行商", "系列", "磁链", "封面"])
@@ -531,10 +561,12 @@ class MissAVPlugin(Star):
                     
         except MissAVFetchError as e:
             logger.error(f"所有镜像均不可用: {e}")
+            await self._react_result(event, found=False, automatic=automatic)
             if not automatic:
                 yield event.plain_result("所有镜像都不可用，请检查代理或更新「镜像域名」配置")
         except Exception as e:
             logger.error(f"获取视频信息失败: {e}")
+            await self._react_result(event, found=False, automatic=automatic)
             if not automatic:
                 yield event.plain_result(f"获取失败: {e}")
 

@@ -20,12 +20,24 @@
         "description": "自动识别前缀白名单",
         "type": "list",
         "hint": "每项只填字母前缀，例如 SSIS，忽略大小写。列表为空时不触发自动查询。",
+        "condition": {
+            "auto_lookup_enabled": true
+        },
         "default": [
             "SONE", "SNOS", "SNIS", "SSIS", "SSNI", "OFJE",
             "MIDA", "MIDV", "MIDE", "IPZZ", "IPX", "IPZ",
             "JUQ", "JUR", "JUL", "ROE", "STARS", "START",
             "ADN", "ATID", "ABW", "CAWD", "DLDSS", "DASS"
         ]
+    },
+    "enable_emoji_reaction": {
+        "description": "自动识别时贴表情",
+        "type": "bool",
+        "hint": "开启后，自动识别查到贴「成功」表情，查不到或失败贴「未找到」表情。仅 QQ(aiocqhttp) 平台有效。",
+        "condition": {
+            "auto_lookup_enabled": true
+        },
+        "default": true
     },
     "display_fields": {
         "description": "显示属性选择",
