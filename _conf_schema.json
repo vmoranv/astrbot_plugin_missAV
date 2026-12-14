@@ -1,4 +1,44 @@
 {
+    "missav_mirrors": {
+        "description": "镜像域名",
+        "type": "list",
+        "hint": "MissAV 的镜像域名，按顺序尝试，可填域名或网址",
+        "default": [
+            "missav.media",
+            "missav.fans",
+            "missav.live",
+            "missav123.com"
+        ]
+    },
+    "auto_lookup_enabled": {
+        "description": "自动识别番号",
+        "type": "bool",
+        "hint": "开启后，单独发送白名单中的番号即可查询。",
+        "default": false
+    },
+    "auto_lookup_prefixes": {
+        "description": "自动识别前缀白名单",
+        "type": "list",
+        "hint": "每项只填字母前缀，例如 SSIS，忽略大小写。列表为空时不触发自动查询。",
+        "condition": {
+            "auto_lookup_enabled": true
+        },
+        "default": [
+            "SONE", "SNOS", "SNIS", "SSIS", "SSNI", "OFJE",
+            "MIDA", "MIDV", "MIDE", "IPZZ", "IPX", "IPZ",
+            "JUQ", "JUR", "JUL", "ROE", "STARS", "START",
+            "ADN", "ATID", "ABW", "CAWD", "DLDSS", "DASS"
+        ]
+    },
+    "enable_emoji_reaction": {
+        "description": "自动识别时贴表情",
+        "type": "bool",
+        "hint": "开启后，自动识别查到贴「成功」表情，查不到或失败贴「未找到」表情。仅 QQ(aiocqhttp) 平台有效。",
+        "condition": {
+            "auto_lookup_enabled": true
+        },
+        "default": true
+    },
     "display_fields": {
         "description": "显示属性选择",
         "type": "list",
@@ -43,6 +83,11 @@
         "hint": "0为不模糊，数值越大越模糊",
         "type": "int",
         "default": 5
+    },
+    "missav_timeout": {
+        "description": "请求超时（秒）",
+        "type": "int",
+        "default": 12
     },
     "missav_proxy": {
         "description": "代理地址",
